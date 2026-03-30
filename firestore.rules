@@ -1,0 +1,115 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: users
+    // Document ID: userId (UID)
+    // Fields:
+    //   - uid: string (required) - The unique user ID
+    //   - name: string (required) - The user's display name
+    //   - email: string (required, email format) - The user's email address
+    //   - role: string (required, enum: ['client', 'driver', 'admin']) - The user's role
+    //   - rating: number (optional) - The user's rating
+    //   - photoURL: string (optional) - The user's profile photo URL
+    //
+    // Collection: rides
+    // Document ID: rideId
+    // Fields:
+    //   - clientUid: string (required) - The UID of the client who booked the ride
+    //   - driverUid: string (optional) - The UID of the driver assigned to the ride
+    //   - pickup: string (required) - The pickup location
+    //   - dropoff: string (required) - The dropoff location
+    //   - status: string (required, enum: ['searching', 'accepted', 'ongoing', 'completed', 'cancelled']) - The current status
+    //   - fare: number (optional) - The estimated or final fare
+    //   - createdAt: timestamp (required) - When the ride was booked
+    //
+    // Collection: payments
+    // Document ID: paymentId
+    // Fields:
+    //   - rideId: string (required) - The ID of the ride
+    //   - clientUid: string (required) - The UID of the client who paid
+    //   - amount: number (required) - The amount paid
+    //   - status: string (required, enum: ['pending', 'completed', 'failed']) - The payment status
+    //   - createdAt: timestamp (required) - When the payment was made
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() &&
+        (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' ||
+          (request.auth.token.email == "its.amitbr07@gmail.com" && request.auth.token.email_verified == true));
+    }
+
+    function isValidEmail(email) {
+      return email is string && email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    function isValidUser(data) {
+      return data.keys().hasAll(['uid', 'name', 'email', 'role']) &&
+             data.uid is string && data.uid == request.auth.uid &&
+             data.name is string && data.name.size() > 0 && data.name.size() < 100 &&
+             isValidEmail(data.email) &&
+             data.role in ['client', 'driver', 'admin'];
+    }
+
+    function isValidRide(data) {
+      return data.keys().hasAll(['clientUid', 'pickup', 'dropoff', 'status', 'createdAt']) &&
+             data.clientUid is string &&
+             data.pickup is string && data.pickup.size() > 0 && data.pickup.size() < 500 &&
+             data.dropoff is string && data.dropoff.size() > 0 && data.dropoff.size() < 500 &&
+             data.status in ['searching', 'accepted', 'ongoing', 'completed', 'cancelled'] &&
+             data.createdAt is timestamp;
+    }
+
+    function isValidPayment(data) {
+      return data.keys().hasAll(['rideId', 'clientUid', 'amount', 'status', 'createdAt']) &&
+             data.rideId is string &&
+             data.clientUid is string &&
+             data.amount is number && data.amount > 0 &&
+             data.status in ['pending', 'completed', 'failed'] &&
+             data.createdAt is timestamp;
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+
+    match /users/{userId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && isOwner(userId) && isValidUser(request.resource.data) && (request.resource.data.role == 'client' || isAdmin());
+      allow update: if isAuthenticated() && isOwner(userId) && isValidUser(request.resource.data) && (request.resource.data.role == resource.data.role || isAdmin());
+    }
+
+    match /rides/{rideId} {
+      allow read: if isAuthenticated() && (request.auth.uid == resource.data.clientUid || request.auth.uid == resource.data.driverUid || isAdmin());
+      allow create: if isAuthenticated() && request.auth.uid == request.resource.data.clientUid && isValidRide(request.resource.data);
+      allow update: if isAuthenticated() && (
+        (request.auth.uid == resource.data.clientUid && isValidRide(request.resource.data) && request.resource.data.clientUid == resource.data.clientUid) ||
+        (request.auth.uid == resource.data.driverUid && isValidRide(request.resource.data) && request.resource.data.clientUid == resource.data.clientUid) ||
+        isAdmin()
+      );
+    }
+
+    match /payments/{paymentId} {
+      allow read: if isAuthenticated() && (request.auth.uid == resource.data.clientUid || isAdmin());
+      allow create: if isAuthenticated() && request.auth.uid == request.resource.data.clientUid && isValidPayment(request.resource.data);
+      allow update: if isAdmin();
+    }
+  }
+}

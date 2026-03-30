@@ -1,0 +1,7 @@
+{
+  "name": "Quick Drop",
+  "description": "A real-time ride-sharing and tracking application with live map integration.",
+  "requestFramePermissions": [
+    "geolocation"
+  ]
+}

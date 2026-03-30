@@ -1,0 +1,75 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "User profile information",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "The unique user ID" },
+        "name": { "type": "string", "description": "The user's display name" },
+        "email": { "type": "string", "format": "email", "description": "The user's email address" },
+        "role": { "type": "string", "enum": ["client", "driver", "admin"], "description": "The user's role" },
+        "rating": { "type": "number", "description": "The user's rating" },
+        "photoURL": { "type": "string", "description": "The user's profile photo URL" }
+      },
+      "required": ["uid", "name", "email", "role"]
+    },
+    "Ride": {
+      "title": "Ride",
+      "description": "Information about a ride",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "The unique ride ID" },
+        "clientUid": { "type": "string", "description": "The UID of the client who booked the ride" },
+        "driverUid": { "type": "string", "description": "The UID of the driver assigned to the ride" },
+        "pickup": { "type": "string", "description": "The pickup location" },
+        "dropoff": { "type": "string", "description": "The dropoff location" },
+        "pickupCoords": {
+          "type": "object",
+          "properties": {
+            "lat": { "type": "number" },
+            "lng": { "type": "number" }
+          }
+        },
+        "dropoffCoords": {
+          "type": "object",
+          "properties": {
+            "lat": { "type": "number" },
+            "lng": { "type": "number" }
+          }
+        },
+        "status": { "type": "string", "enum": ["searching", "accepted", "ongoing", "completed", "cancelled"], "description": "The current status of the ride" },
+        "fare": { "type": "number", "description": "The estimated or final fare" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "When the ride was booked" }
+      },
+      "required": ["clientUid", "pickup", "dropoff", "status", "createdAt"]
+    },
+    "Payment": {
+      "title": "Payment",
+      "description": "Payment information for a ride",
+      "type": "object",
+      "properties": {
+        "rideId": { "type": "string", "description": "The ID of the ride" },
+        "clientUid": { "type": "string", "description": "The UID of the client who paid" },
+        "amount": { "type": "number", "description": "The amount paid" },
+        "status": { "type": "string", "enum": ["pending", "completed", "failed"], "description": "The payment status" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "When the payment was made" }
+      },
+      "required": ["rideId", "clientUid", "amount", "status", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "User profiles"
+    },
+    "/rides/{rideId}": {
+      "schema": "Ride",
+      "description": "Ride information"
+    },
+    "/payments/{paymentId}": {
+      "schema": "Payment",
+      "description": "Payment records"
+    }
+  }
+}
